@@ -17,6 +17,29 @@
   }
   document.getElementById('year').textContent = new Date().getFullYear();
 
+  // Bright / dark button. Dark unless the visitor has chosen bright before.
+  (function () {
+    var root = document.documentElement, fr = root.lang === 'fr';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'theme';
+    function set(light) {
+      root.classList.toggle('light', light);
+      button.textContent = light ? (fr ? '☾ Sombre' : '☾ Dark') : (fr ? '☀ Clair' : '☀ Bright');
+      button.setAttribute('aria-label', light ? (fr ? 'Passer au thème sombre' : 'Switch to the dark theme') : (fr ? 'Passer au thème clair' : 'Switch to the bright theme'));
+    }
+    var saved = null;
+    try { saved = localStorage.getItem('theme'); } catch (e) {}
+    set(saved === 'light');
+    button.addEventListener('click', function () {
+      var light = !root.classList.contains('light');
+      set(light);
+      try { localStorage.setItem('theme', light ? 'light' : 'dark'); } catch (e) {}
+      document.dispatchEvent(new Event('themechange'));
+    });
+    nav.appendChild(button);
+  })();
+
   // Background: a drifting social network with military and psychology line drawings
   (function () {
     var canvas = document.createElement('canvas');
@@ -73,17 +96,19 @@
 
     function draw(dt) {
       ctx.clearRect(0, 0, W, H);
+      var light = document.documentElement.classList.contains('light');
+      var gold = light ? '122,90,18' : '214,190,135', army = light ? '70,96,42' : '160,190,125';
       ctx.lineWidth = 1;
       nodes.forEach(function (a, i) {
         move(a, dt, 10);
         for (var j = i + 1; j < nodes.length; j++) {
           var b = nodes[j], d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d < 140) {
-            ctx.strokeStyle = 'rgba(214,190,135,' + (0.22 * (1 - d / 140)).toFixed(3) + ')';
+            ctx.strokeStyle = 'rgba(' + gold + ',' + (0.22 * (1 - d / 140)).toFixed(3) + ')';
             ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
           }
         }
-        ctx.fillStyle = 'rgba(231,205,143,.55)';
+        ctx.fillStyle = 'rgba(' + gold + ',.55)';
         ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.2832); ctx.fill();
       });
       ctx.lineCap = ctx.lineJoin = 'round';
@@ -91,7 +116,7 @@
         move(q, dt, q.size);
         ctx.save();
         ctx.translate(q.x, q.y); ctx.rotate(q.tilt); ctx.scale(q.size / 100, q.size / 100); ctx.translate(-50, -50);
-        ctx.strokeStyle = q.shape < 6 ? 'rgba(160,190,125,.27)' : 'rgba(214,190,135,.27)';
+        ctx.strokeStyle = 'rgba(' + (q.shape < 6 ? army : gold) + ',.27)';
         ctx.lineWidth = 160 / q.size;
         ctx.stroke(shapes[q.shape]);
         ctx.restore();
@@ -110,6 +135,7 @@
       frame = requestAnimationFrame(tick);
     }
     setup(); draw(0); start();
+    document.addEventListener('themechange', function () { draw(0); });
     var width = W, timer;
     window.addEventListener('resize', function () {
       clearTimeout(timer);
