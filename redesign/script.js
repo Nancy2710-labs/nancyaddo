@@ -1,4 +1,4 @@
-// Phone menu, leadership diagram, footer year
+// Phone menu, leadership diagram, request form, footer year
 (function () {
   document.documentElement.classList.add('js');
   var menu = document.querySelector('.menu'), nav = document.getElementById('nav');
@@ -15,34 +15,65 @@
       });
     });
   }
-  // Email links do nothing on computers with no mail app, so also show and copy the address
-  var note;
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  // Request links (mailto with a subject) open a form, so visitors need no email app.
+  // Without JavaScript or <dialog> support they still work as ordinary email links.
+  if (!window.HTMLDialogElement || !window.fetch) return;
+  var fr = document.documentElement.lang === 'fr';
+  function t(en, f) { return fr ? f : en; }
+  var box = document.createElement('dialog');
+  box.className = 'request';
+  box.setAttribute('aria-labelledby', 'request-title');
+  box.innerHTML =
+    '<form>' +
+    '<h2 id="request-title">' + t('Send a request', 'Envoyer une demande') + '</h2>' +
+    '<p class="about-request"></p>' +
+    '<label>' + t('Your name', 'Votre nom') + '<input name="name" required autocomplete="name"></label>' +
+    '<label>' + t('Your email', 'Votre courriel') + '<input name="email" type="email" required autocomplete="email"></label>' +
+    '<label>Message<textarea name="message" rows="4" required></textarea></label>' +
+    '<input type="text" name="_honey" class="honey" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+    '<p class="small">' + t('Your message is delivered by FormSubmit, an outside service.', 'Votre message est acheminé par FormSubmit, un service externe.') + '</p>' +
+    '<p class="result" role="status"></p>' +
+    '<div class="buttons"><button type="submit" class="btn">' + t('Send', 'Envoyer') + '</button>' +
+    '<button type="button" class="btn line">' + t('Close', 'Fermer') + '</button></div>' +
+    '</form>';
+  document.body.appendChild(box);
+  var form = box.querySelector('form'), result = box.querySelector('.result'),
+      send = box.querySelector('[type=submit]'), address = '', subject = '';
+
+  box.querySelector('.btn.line').addEventListener('click', function () { box.close(); });
   document.addEventListener('click', function (e) {
     var link = e.target.closest('a[href^="mailto:"]');
     if (!link) return;
-    var fr = document.documentElement.lang === 'fr';
     var parts = link.getAttribute('href').slice(7).split('?subject=');
-    var subject = parts[1] ? decodeURIComponent(parts[1]) : '';
-    if (!note) {
-      note = document.createElement('div');
-      note.className = 'notice';
-      note.setAttribute('role', 'status');
-      document.body.appendChild(note);
-    }
-    function show(copied) {
-      note.textContent = '';
-      var text = document.createElement('p');
-      text.textContent = (fr ? 'Si votre messagerie ne s’ouvre pas, écrivez à ' : 'If your email app did not open, write to ') + parts[0]
-        + (subject ? (fr ? ' avec l’objet « ' + subject + ' »' : ' with the subject “' + subject + '”') : '') + '.'
-        + (copied ? (fr ? ' Adresse copiée.' : ' Address copied.') : '');
-      var close = document.createElement('button');
-      close.type = 'button';
-      close.textContent = fr ? 'Fermer' : 'Close';
-      close.addEventListener('click', function () { note.remove(); note = null; });
-      note.append(text, close);
-    }
-    show(false);
-    if (navigator.clipboard) navigator.clipboard.writeText(parts[0]).then(function () { if (note) show(true); }, function () {});
+    if (!parts[1]) return;           // a plain address stays a normal email link
+    e.preventDefault();
+    address = parts[0];
+    subject = decodeURIComponent(parts[1]);
+    box.querySelector('.about-request').textContent = subject;
+    result.textContent = '';
+    send.disabled = false;
+    box.showModal();
   });
-  document.getElementById('year').textContent = new Date().getFullYear();
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var data = new FormData(form);
+    data.append('_subject', subject);
+    data.append('_captcha', 'false');
+    send.disabled = true;
+    result.textContent = t('Sending…', 'Envoi en cours…');
+    fetch('https://formsubmit.co/ajax/' + address, { method: 'POST', headers: { Accept: 'application/json' }, body: data })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (String(j.success) !== 'true') throw new Error();
+        form.reset();
+        result.textContent = t('Sent. Thank you, I will reply by email.', 'Envoyé. Merci, je répondrai par courriel.');
+      })
+      .catch(function () {
+        send.disabled = false;
+        result.textContent = t('This could not be sent. Please write to ', 'L’envoi a échoué. Veuillez écrire à ') + address + '.';
+      });
+  });
 })();
