@@ -17,6 +17,16 @@
   }
   document.getElementById('year').textContent = new Date().getFullYear();
 
+  // Course and enrol buttons open in their own window, so this site stays where it is.
+  // Phones, and browsers set to use tabs, will open a new tab instead.
+  document.querySelectorAll('.course a[target="_blank"]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      window.open(a.href, '_blank', 'noopener,popup,width=1100,height=800');
+    });
+  });
+
   // Request links (mailto with a subject) open a form, so visitors need no email app.
   // Without JavaScript or <dialog> support they still work as ordinary email links.
   if (!window.HTMLDialogElement || !window.fetch) return;
