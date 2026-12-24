@@ -64,6 +64,10 @@
     ].map(function (d) { return new Path2D(d); });
 
     var still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // The weather moves for everyone, with a button to pause it. The rest of the
+    // background still stays put for visitors who ask for reduced motion.
+    var paused = false;
+    try { paused = localStorage.getItem('weather') === 'off'; } catch (e) {}
     var W = 0, H = 0, nodes = [], icons = [], flakes = [], frame = 0, last = 0;
 
     // Season by the visitor's date (northern hemisphere, as in Edmonton).
@@ -164,10 +168,11 @@
     function draw(dt) {
       ctx.clearRect(0, 0, W, H);
       var light = document.documentElement.classList.contains('light');
+      var drift = still.matches ? 0 : dt;
       var gold = light ? '122,90,18' : '214,190,135', army = light ? '70,96,42' : '160,190,125';
       ctx.lineWidth = 1;
       nodes.forEach(function (a, i) {
-        move(a, dt, 10);
+        move(a, drift, 10);
         for (var j = i + 1; j < nodes.length; j++) {
           var b = nodes[j], d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d < 140) {
@@ -180,7 +185,7 @@
       });
       ctx.lineCap = ctx.lineJoin = 'round';
       icons.forEach(function (q) {
-        move(q, dt, q.size);
+        move(q, drift, q.size);
         ctx.save();
         ctx.translate(q.x, q.y); ctx.rotate(q.tilt); ctx.scale(q.size / 100, q.size / 100); ctx.translate(-50, -50);
         ctx.strokeStyle = 'rgba(' + (q.shape < 6 ? army : gold) + ',.27)';
@@ -188,7 +193,7 @@
         ctx.stroke(shapes[q.shape]);
         ctx.restore();
       });
-      drawWeather(dt, light);
+      drawWeather(paused ? 0 : dt, light);
     }
 
     function tick(now) {
@@ -198,7 +203,7 @@
     }
     function start() {
       cancelAnimationFrame(frame);
-      if (still.matches) { draw(0); return; }
+      if (still.matches && paused) { draw(0); return; }
       last = performance.now();
       frame = requestAnimationFrame(tick);
     }
@@ -214,6 +219,22 @@
       }, 200);
     });
     if (still.addEventListener) still.addEventListener('change', start);
+
+    var fr = document.documentElement.lang === 'fr';
+    var thing = { winter: ['snow', 'la neige'], spring: ['petals', 'les pétales'], summer: ['lights', 'les lumières'], fall: ['leaves', 'les feuilles'] }[season];
+    var toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'theme weather';
+    function label() {
+      toggle.textContent = fr ? (paused ? 'Relancer ' : 'Arrêter ') + thing[1] : (paused ? 'Play ' : 'Pause ') + thing[0];
+    }
+    toggle.addEventListener('click', function () {
+      paused = !paused;
+      try { localStorage.setItem('weather', paused ? 'off' : 'on'); } catch (e) {}
+      label(); start();
+    });
+    label();
+    document.getElementById('nav').appendChild(toggle);
   })();
 
   // Course and enrol buttons open in their own window, so this site stays where it is.
