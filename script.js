@@ -64,7 +64,16 @@
     ].map(function (d) { return new Path2D(d); });
 
     var still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    var W = 0, H = 0, nodes = [], icons = [], frame = 0, last = 0;
+    var W = 0, H = 0, nodes = [], icons = [], flakes = [], frame = 0, last = 0;
+
+    // Season by the visitor's date (northern hemisphere, as in Edmonton).
+    // Add ?season=winter, spring, summer or fall to the address to preview one.
+    var months = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
+    var asked = (/[?&]season=(winter|spring|summer|fall)\b/.exec(location.search) || [])[1];
+    var season = asked || months[new Date().getMonth()];
+    var leaf = new Path2D('M0 -10C7 -7 9 1 0 10C-9 1 -7 -7 0 -10Z');
+    var petal = new Path2D('M0 8C-9 2 -8 -8 -2 -7L0 -4L2 -7C8 -8 9 2 0 8Z');
+    var arms = new Path2D('M0 -10V10 M-8.7 -5L8.7 5 M-8.7 5L8.7 -5 M-3 -8L0 -5L3 -8 M-3 8L0 5L3 8');
     function rnd(a, b) { return a + Math.random() * (b - a); }
     function mover(speed) { return { x: rnd(0, W), y: rnd(0, H), vx: rnd(-speed, speed), vy: rnd(-speed, speed) }; }
 
@@ -86,6 +95,64 @@
         q.size = rnd(54, W < 700 ? 76 : 112); q.shape = (start + k * 3) % shapes.length; q.tilt = rnd(-.18, .18);
         icons.push(q);
       }
+    }
+
+    // snow in winter, blossom in spring, floating light in summer, leaves in fall
+    function weather() {
+      var area = W * H / (season === 'winter' ? 9000 : 24000);
+      var n = Math.round(Math.max(22, Math.min(season === 'winter' ? 130 : 48, area)));
+      flakes = [];
+      for (var i = 0; i < n; i++) {
+        var f = { x: rnd(0, W), y: rnd(0, H), phase: rnd(0, 6.28), sway: rnd(8, 26), spin: rnd(-.8, .8), turn: rnd(0, 6.28), tone: i % 4 };
+        if (season === 'winter') { f.crystal = i % 7 === 0; f.r = f.crystal ? rnd(5, 9) : rnd(1.2, 3.4); f.vy = rnd(14, 38); }
+        else if (season === 'summer') { f.r = rnd(1.4, 3.6); f.vy = -rnd(5, 16); }
+        else { f.r = rnd(6, season === 'fall' ? 12 : 9); f.vy = rnd(16, 34); }
+        flakes.push(f);
+      }
+    }
+
+    function drawWeather(dt, light) {
+      if (season === 'summer') {
+        var glow = ctx.createRadialGradient(W, 0, 0, W, 0, Math.max(W, H) * .55);
+        glow.addColorStop(0, light ? 'rgba(255,184,60,.24)' : 'rgba(255,190,80,.16)');
+        glow.addColorStop(1, 'rgba(255,190,80,0)');
+        ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+      }
+      var fallTones = ['201,106,36', '178,66,40', '214,154,44', '140,96,42'];
+      flakes.forEach(function (f) {
+        f.y += f.vy * dt; f.phase += dt; f.turn += f.spin * dt;
+        if (f.y > H + 14) { f.y = -14; f.x = rnd(0, W); }
+        if (f.y < -14) { f.y = H + 14; f.x = rnd(0, W); }
+        var x = f.x + Math.sin(f.phase) * f.sway;
+        if (season === 'winter') {
+          var snow = light ? '105,135,175' : '236,243,255';
+          if (!f.crystal) {
+            ctx.fillStyle = 'rgba(' + snow + ',.62)';
+            ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832); ctx.fill();
+            return;
+          }
+        }
+        if (season === 'summer') {
+          var a = .3 + .25 * Math.sin(f.phase * 1.7), sun = light ? '196,138,20' : '255,214,120';
+          ctx.fillStyle = 'rgba(' + sun + ',' + (a * .25).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(x, f.y, f.r * 3, 0, 6.2832); ctx.fill();
+          ctx.fillStyle = 'rgba(' + sun + ',' + (a + .2).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832); ctx.fill();
+          return;
+        }
+        ctx.save();
+        ctx.translate(x, f.y); ctx.rotate(f.turn); ctx.scale(f.r / 10, f.r / 10);
+        if (season === 'winter') {
+          ctx.strokeStyle = light ? 'rgba(105,135,175,.6)' : 'rgba(236,243,255,.6)';
+          ctx.lineWidth = 12 / f.r; ctx.stroke(arms);
+        } else if (season === 'fall') {
+          ctx.fillStyle = 'rgba(' + fallTones[f.tone] + ',.55)'; ctx.fill(leaf);
+        } else {
+          ctx.fillStyle = f.tone ? 'rgba(232,140,170,.55)' : 'rgba(' + (light ? '150,180,90' : '190,215,130') + ',.5)';
+          ctx.fill(f.tone ? petal : leaf);
+        }
+        ctx.restore();
+      });
     }
 
     function move(p, dt, pad) {
@@ -121,6 +188,7 @@
         ctx.stroke(shapes[q.shape]);
         ctx.restore();
       });
+      drawWeather(dt, light);
     }
 
     function tick(now) {
@@ -134,7 +202,7 @@
       last = performance.now();
       frame = requestAnimationFrame(tick);
     }
-    setup(); draw(0); start();
+    setup(); weather(); draw(0); start();
     document.addEventListener('themechange', function () { draw(0); });
     var width = W, timer;
     window.addEventListener('resize', function () {
@@ -142,7 +210,7 @@
       timer = setTimeout(function () {
         // phones resize when the address bar hides; only rebuild for a real change
         if (window.innerWidth === width && Math.abs(window.innerHeight - H) < 140) return;
-        width = window.innerWidth; setup(); draw(0);
+        width = window.innerWidth; setup(); weather(); draw(0);
       }, 200);
     });
     if (still.addEventListener) still.addEventListener('change', start);
