@@ -118,11 +118,11 @@
     function drawWeather(dt, light) {
       if (season === 'summer') {
         var glow = ctx.createRadialGradient(W, 0, 0, W, 0, Math.max(W, H) * .55);
-        glow.addColorStop(0, light ? 'rgba(255,184,60,.24)' : 'rgba(255,190,80,.16)');
-        glow.addColorStop(1, 'rgba(255,190,80,0)');
+        glow.addColorStop(0, light ? 'rgba(175,150,110,.24)' : 'rgba(195,170,130,.16)');
+        glow.addColorStop(1, 'rgba(195,170,130,0)');
         ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
       }
-      var fallTones = ['201,106,36', '178,66,40', '214,154,44', '140,96,42'];
+      var fallTones = ['201,106,36', '178,66,40', '138,128,72', '140,96,42'];
       flakes.forEach(function (f) {
         f.y += f.vy * dt; f.phase += dt; f.turn += f.spin * dt;
         if (f.y > H + 14) { f.y = -14; f.x = rnd(0, W); }
@@ -137,7 +137,7 @@
           }
         }
         if (season === 'summer') {
-          var a = .3 + .25 * Math.sin(f.phase * 1.7), sun = light ? '196,138,20' : '255,214,120';
+          var a = .3 + .25 * Math.sin(f.phase * 1.7), sun = light ? '140,120,85' : '232,222,198';
           ctx.fillStyle = 'rgba(' + sun + ',' + (a * .25).toFixed(3) + ')';
           ctx.beginPath(); ctx.arc(x, f.y, f.r * 3, 0, 6.2832); ctx.fill();
           ctx.fillStyle = 'rgba(' + sun + ',' + (a + .2).toFixed(3) + ')';
@@ -152,7 +152,7 @@
         } else if (season === 'fall') {
           ctx.fillStyle = 'rgba(' + fallTones[f.tone] + ',.55)'; ctx.fill(leaf);
         } else {
-          ctx.fillStyle = f.tone ? 'rgba(232,140,170,.55)' : 'rgba(' + (light ? '150,180,90' : '190,215,130') + ',.5)';
+          ctx.fillStyle = f.tone ? 'rgba(232,140,170,.55)' : 'rgba(' + (light ? '175,150,110' : '190,215,130') + ',.5)';
           ctx.fill(f.tone ? petal : leaf);
         }
         ctx.restore();
@@ -169,7 +169,7 @@
       ctx.clearRect(0, 0, W, H);
       var light = document.documentElement.classList.contains('light');
       var drift = still.matches ? 0 : dt;
-      var gold = light ? '122,90,18' : '214,190,135', army = light ? '70,96,42' : '160,190,125';
+      var gold = light ? '101,88,61' : '186,174,148', army = light ? '92,82,56' : '176,166,132';
       ctx.lineWidth = 1;
       nodes.forEach(function (a, i) {
         move(a, drift, 10);
