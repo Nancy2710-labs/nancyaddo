@@ -175,3 +175,6 @@ nav .theme:hover{border-color:var(--gold)}
 @media(max-width:760px){.langs>*{min-height:44px}}
 @media(max-width:420px){.brand{font-size:18px}}
 @media(max-width:420px){.brand{flex-basis:100%}.langs{order:1;margin-left:auto}}
+
+.hero .photo{width:100%;max-width:440px;justify-self:center}
+.block .diagram,.block figure:not(.photo){max-width:560px;margin-top:32px}
